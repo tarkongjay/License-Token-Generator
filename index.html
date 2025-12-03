@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>License Token Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- โหลดฟอนต์ Noto Sans Thai จาก Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- jsrsasign สำหรับ RSA-SHA256 -->
+  <script src="https://cdn.jsdelivr.net/npm/jsrsasign@10.8.6/lib/jsrsasign-all-min.js"></script>
+
+  <style>
+    :root {
+      --bg-main: radial-gradient(circle at top, #1e293b 0, #020617 45%, #000 100%);
+      --card-bg: rgba(15, 23, 42, 0.96);
+      --card-border: rgba(148, 163, 184, 0.15);
+      --accent: #22c55e;
+      --accent-soft: rgba(34, 197, 94, 0.18);
+      --text-main: #e5e7eb;
+      --text-muted: #9ca3af;
+      --radius-lg: 1.25rem;
+      --radius-md: 0.75rem;
+      --shadow-strong: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+    html {
+  height: 100%;
+  margin: 0;
+  background: #020617; /* พื้นหลังเข้ม กันไม่ให้เห็นขาวเวลาย้วย */
+}
+
+    button,
+    input,
+    textarea,
+    select {
+      font-family: "Noto Sans Thai";
+    }
+
+    body {
+      font-family: "Noto Sans Thai", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg-main);
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0.90));
+      border-radius: var(--radius-lg);
+      padding: 1.75rem 1.8rem 2rem;
+      box-shadow: var(--shadow-strong);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* แสงแต่งด้านหลัง */
+    .container::before {
+      content: "";
+      position: absolute;
+      inset: -30%;
+      background:
+        radial-gradient(circle at 10% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+        radial-gradient(circle at 100% 0%, rgba(34, 197, 94, 0.16), transparent 55%);
+      opacity: 0.7;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      letter-spacing: 0.02em;
+    }
+
+    h1 span.logo {
+      display: inline-flex;
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a);
+      font-weight: 700;
+      color: #022c22;
+      font-size: 0.9rem;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.85),
+                  0 8px 24px rgba(34, 197, 94, 0.55);
+    }
+
+    .subtitle {
+      margin-top: 0.4rem;
+      margin-bottom: 1.6rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      max-width: 620px;
+    }
+
+    .subtitle strong {
+      color: #a5b4fc;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      gap: 1.6rem;
+    }
+
+    @media (max-width: 800px) {
+      .grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      body {
+        padding-top: 1.5rem;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 1rem;
+      border: 1px solid var(--card-border);
+      padding: 1.25rem 1.4rem 1.35rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top left, rgba(34, 197, 94, 0.07), transparent 60%);
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    .card-header {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      white-space: nowrap;
+    }
+
+    .badge::before {
+      content: "●";
+      font-size: 0.55rem;
+      color: #22c55e;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      margin-bottom: 0.3rem;
+      color: #e5e7eb;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    textarea {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      border-radius: 0.65rem;
+      border: 1px solid rgba(31, 41, 55, 0.9);
+      padding: 0.55rem 0.7rem;
+      color: var(--text-main);
+      font-size: 0.85rem;
+      box-sizing: border-box;
+      resize: vertical;
+      transition:
+        border-color 120ms ease-out,
+        box-shadow 120ms ease-out,
+        background 120ms.ease-out,
+        transform 80ms ease-out;
+    }
+
+    input[type="text"]:hover,
+    input[type="date"]:hover,
+    textarea:hover {
+      border-color: rgba(148, 163, 184, 0.9);
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent-soft), 0 0 0 1px rgba(15, 23, 42, 0.9);
+      background: #020617;
+      transform: translateY(-0.5px);
+    }
+
+    /* ทำให้ input date ฟอนต์สวย และปุ่ม calendar เข้ากับ dark mode */
+    input[type="date"] {
+      font-family: inherit;
+      color-scheme: dark;
+      cursor: pointer;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+      opacity: 0.8;
+      cursor: pointer;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator:hover {
+      opacity: 1;
+    }
+
+    textarea {
+      min-height: 120px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      line-height: 1.45;
+    }
+
+    .small-hint {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .small-hint code {
+      font-size: 0.72rem;
+    }
+
+    .btn-row {
+      margin-top: 0.8rem;
+      display: flex;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border-radius: 999px;
+      border: none;
+      padding: 0.45rem 0.95rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      position: relative;
+      overflow: hidden;
+      white-space: nowrap;
+      transition:
+        transform 80ms ease-out,
+        box-shadow 120ms ease-out,
+        background 140ms ease-out,
+        border-color 120ms.ease-out,
+        opacity 80ms ease-out;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #022c22;
+      box-shadow: 0 10px 25px rgba(34, 197, 94, 0.35);
+    }
+
+    button.primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(34, 197, 94, 0.45);
+    }
+
+    button.secondary {
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+    }
+
+    button.secondary:hover {
+      transform: translateY(-1px);
+      border-color: rgba(191, 219, 254, 0.9);
+      box-shadow: 0 8px 19px rgba(15, 23, 42, 0.6);
+      background: rgba(15, 23, 42, 1);
+    }
+
+    button:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .output {
+      margin-top: 0.55rem;
+    }
+
+    .output textarea {
+      min-height: 130px;
+    }
+
+    .pill {
+      font-size: 0.75rem;
+      border-radius: 999px;
+      padding: 0.22rem 0.55rem;
+      background: rgba(15, 23, 42, 0.95);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      color: #a5b4fc;
+      margin-bottom: 0.5rem;
+      border: 1px solid rgba(129, 140, 248, 0.4);
+    }
+
+    .pill code {
+      background: rgba(15, 23, 42, 1);
+      border-color: rgba(79, 70, 229, 0.5);
+    }
+
+    .status {
+      font-size: 0.78rem;
+      margin-top: 0.45rem;
+      color: var(--text-muted);
+    }
+
+    .status.error {
+      color: #fecaca;
+    }
+
+    .status::before {
+      content: "";
+      font-size: 0.6rem;
+      vertical-align: middle;
+      color: rgba(148, 163, 184, 0.8);
+    }
+
+    .status.error::before {
+      color: #fca5a5;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.75rem;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 0.15rem 0.35rem;
+      border-radius: 0.35rem;
+      border: 1px solid rgba(31, 41, 55, 0.9);
+    }
+
+    input[type="file"] {
+      font-size: 0.78rem;
+      color: var(--text-main);
+    }
+
+    hr {
+      border: none;
+      border-top: 1px dashed rgba(55, 65, 81, 0.75);
+      margin: 1rem 0 1.1rem;
+    }
+
+    /* แสดงวันที่ + ชื่อวัน */
+    .date-display {
+      font-size: 0.75rem;
+      margin-top: 0.25rem;
+      color: #a5b4fc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <span class="logo">LK</span>
+      License Token Generator
+    </h1>
+    <p class="subtitle">
+      เครื่องมือ gen token แบบ <strong>Signed Token + Public Key</strong> สำหรับ Salesforce License  
+      (private key อยู่แค่บนเครื่อง ไม่ต้อง paste ลงหน้าเว็บ)
+    </p>
+
+    <div class="grid">
+      <!-- LEFT: Private key + token generator -->
+      <div class="card">
+        <div class="card-header">
+          <span>1. เลือกไฟล์ Private Key</span>
+          <span class="badge">ใช้คนเดียว / ห้ามแชร์</span>
+        </div>
+
+        <label for="privateKeyFile">ไฟล์ Private Key (license_private.pem)</label>
+        <input id="privateKeyFile" type="file" accept=".pem,.txt" />
+        <p class="small-hint">
+          เลือกไฟล์ <code>license_private.pem</code> จากเครื่องของคุณ (ไฟล์จะถูกอ่านด้วย JavaScript ภายใน browser เท่านั้น)
+        </p>
+        <div id="keyLoadStatus" class="status"></div>
+
+        <hr />
+
+        <div>
+          <div class="pill">
+            Payload: <code>OrgId|YYYY-MM-DD</code>
+          </div>
+
+          <label for="orgId">Org Id</label>
+          <input id="orgId" type="text" placeholder="เช่น 00D5g00000ABCDEF" />
+
+          <label for="expiry" style="margin-top:0.7rem;">Expiry Date (YYYY-MM-DD)</label>
+          <input id="expiry" type="date" />
+          <div id="expiryDisplay" class="date-display"></div>
+
+          <div class="btn-row">
+            <button class="primary" onclick="generateToken()">
+              ⚙️ Generate Token
+            </button>
+            <button class="secondary" onclick="copyToken()">
+              📋 Copy Token
+            </button>
+          </div>
+
+          <div class="output">
+            <label for="tokenOutput">Token (ใส่ใน Custom Metadata: License_Config__mdt.Token__c)</label>
+            <textarea id="tokenOutput" readonly></textarea>
+            <div id="tokenStatus" class="status"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Public key helper -->
+      <div class="card">
+        <div class="card-header">
+          <span>2. เลือกไฟล์ Public Key แล้ว Export PUBLIC_KEY_B64</span>
+          <span class="badge">ใช้ในโค้ด Crypto.verify</span>
+        </div>
+
+        <label for="publicKeyFile">ไฟล์ Public Key (license_public.pem)</label>
+        <label for="publicKeyFile" style="color: red;">**ถ้าเคย Gen ไปใช้ใน Apex แล้ว ไม่ต้อง Gen อีก</label>
+        <input id="publicKeyFile" type="file" accept=".pem,.txt" />
+        <p class="small-hint">
+          เลือกไฟล์ <code>license_public.pem</code> จากเครื่อง แล้วกด Generate เพื่อนำค่าไปใช้ใน Apex
+        </p>
+
+        <div class="btn-row">
+          <button class="secondary" onclick="extractPublicKeyB64()">
+            🔑 Generate PUBLIC_KEY_B64
+          </button>
+          <button class="secondary" onclick="copyPublicKeyB64()">
+            📋 Copy PUBLIC_KEY_B64
+          </button>
+        </div>
+
+        <div class="output">
+          <label for="publicKeyB64">Apex PUBLIC_KEY_B64</label>
+          <textarea id="publicKeyB64" readonly></textarea>
+          <p class="small-hint">
+            ใช้ใน Apex: <br />
+            <code>private static final String PUBLIC_KEY_B64 = '...';</code>
+          </p>
+          <div id="pubStatus" class="status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let PRIVATE_KEY_PEM = null;
+    let PUBLIC_KEY_PEM = null;
+
+    function showTokenStatus(msg, isError) {
+      const el = document.getElementById('tokenStatus');
+      el.textContent = msg || '';
+      el.className = 'status' + (isError ? ' error' : '');
+    }
+
+    function showPubStatus(msg, isError) {
+      const el = document.getElementById('pubStatus');
+      el.textContent = msg || '';
+      el.className = 'status' + (isError ? ' error' : '');
+    }
+
+    function setKeyLoadStatus(msg, isError) {
+      const el = document.getElementById('keyLoadStatus');
+      el.textContent = msg || '';
+      el.className = 'status' + (isError ? ' error' : '');
+    }
+
+    // helper แสดงชื่อวันจาก date input
+    function updateExpiryDisplay(value) {
+      const display = document.getElementById('expiryDisplay');
+      if (!value) {
+        display.textContent = '';
+        return;
+      }
+      // value = 'YYYY-MM-DD'
+      const date = new Date(value + 'T00:00:00');
+      if (isNaN(date.getTime())) {
+        display.textContent = '';
+        return;
+      }
+      const days = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+      const dayName = days[date.getDay()];
+      display.textContent = `วัน${dayName} (${value})`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const privInput = document.getElementById('privateKeyFile');
+      const pubInput  = document.getElementById('publicKeyFile');
+      const expiryInput = document.getElementById('expiry');
+
+      if (privInput) {
+        privInput.addEventListener('change', (event) => {
+          const file = event.target.files[0];
+          if (!file) {
+            PRIVATE_KEY_PEM = null;
+            setKeyLoadStatus('ยังไม่ได้เลือกไฟล์ Private Key', true);
+            return;
+          }
+
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            PRIVATE_KEY_PEM = (e.target.result || '').trim();
+            if (PRIVATE_KEY_PEM) {
+              setKeyLoadStatus('โหลด Private Key จากไฟล์: ' + file.name + ' ✓', false);
+            } else {
+              setKeyLoadStatus('ไฟล์ Private Key ว่างเปล่าหรืออ่านไม่ได้', true);
+            }
+          };
+          reader.onerror = () => {
+            PRIVATE_KEY_PEM = null;
+            setKeyLoadStatus('เกิดข้อผิดพลาดในการอ่านไฟล์ Private Key', true);
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      if (pubInput) {
+        pubInput.addEventListener('change', (event) => {
+          const file = event.target.files[0];
+          if (!file) {
+            PUBLIC_KEY_PEM = null;
+            showPubStatus('ยังไม่ได้เลือกไฟล์ Public Key', true);
+            return;
+          }
+
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            PUBLIC_KEY_PEM = (e.target.result || '').trim();
+            if (PUBLIC_KEY_PEM) {
+              showPubStatus('โหลด Public Key จากไฟล์: ' + file.name + ' ✓', false);
+            } else {
+              showPubStatus('ไฟล์ Public Key ว่างเปล่าหรืออ่านไม่ได้', true);
+            }
+          };
+          reader.onerror = () => {
+            PUBLIC_KEY_PEM = null;
+            showPubStatus('เกิดข้อผิดพลาดในการอ่านไฟล์ Public Key', true);
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      if (expiryInput) {
+        // แสดงชื่อวันเมื่อเปลี่ยนค่า
+        expiryInput.addEventListener('change', (e) => {
+          updateExpiryDisplay(e.target.value);
+        });
+
+        // ✅ กดตรงไหนของ input date ก็ให้เปิด calendar picker
+        const openPicker = () => {
+          if (typeof expiryInput.showPicker === 'function') {
+            expiryInput.showPicker();
+          } else {
+            // fallback: focus เฉย ๆ (บาง browser จะเด้ง picker เอง)
+            expiryInput.focus();
+          }
+        };
+
+        expiryInput.addEventListener('click', (e) => {
+          e.preventDefault();
+          openPicker();
+        });
+
+        // กด spacebar ก็เปิด picker (เวลา focus แล้ว)
+        expiryInput.addEventListener('keydown', (e) => {
+          if (e.key === ' ') {
+            e.preventDefault();
+            openPicker();
+          }
+        });
+      }
+    });
+
+    function generateToken() {
+      showTokenStatus('', false);
+
+      if (!PRIVATE_KEY_PEM) {
+        showTokenStatus('ยังไม่มี Private Key (เลือกไฟล์ license_private.pem ก่อน)', true);
+        return;
+      }
+
+      const orgId = document.getElementById('orgId').value.trim();
+      const expiry = document.getElementById('expiry').value;
+
+      if (!orgId) {
+        showTokenStatus('กรุณาใส่ Org Id', true);
+        return;
+      }
+      if (!expiry) {
+        showTokenStatus('กรุณาเลือก Expiry Date', true);
+        return;
+      }
+
+      const payload = orgId + '|' + expiry; // ต้องตรงกับ Apex
+
+      try {
+        const sig = new KJUR.crypto.Signature({ alg: 'SHA256withRSA' });
+        sig.init(PRIVATE_KEY_PEM);
+        sig.updateString(payload);
+        const sigHex = sig.sign();
+        const sigB64 = hextob64(sigHex);
+
+        const payloadB64 = btoa(payload);
+        const token = payloadB64 + '.' + sigB64;
+
+        document.getElementById('tokenOutput').value = token;
+        showTokenStatus('สร้าง token สำเร็จ ✓ นำไปใส่ใน Custom Metadata ได้เลย', false);
+      } catch (e) {
+        console.error(e);
+        showTokenStatus('เกิดข้อผิดพลาดในการ sign: ' + e.message, true);
+      }
+    }
+
+    function copyToken() {
+      const ta = document.getElementById('tokenOutput');
+      if (!ta.value.trim()) {
+        showTokenStatus('ยังไม่มี token ให้ copy', true);
+        return;
+      }
+      ta.select();
+      document.execCommand('copy');
+      showTokenStatus('คัดลอก token แล้ว ✓', false);
+    }
+
+    function extractPublicKeyB64() {
+      showPubStatus('', false);
+
+      if (!PUBLIC_KEY_PEM) {
+        showPubStatus('ยังไม่มี Public Key (เลือกไฟล์ license_public.pem ก่อน)', true);
+        return;
+      }
+
+      try {
+        const lines = PUBLIC_KEY_PEM
+          .split(/\r?\n/)
+          .map(l => l.trim())
+          .filter(l => l && !l.includes('BEGIN PUBLIC KEY') && !l.includes('END PUBLIC KEY'));
+
+        const joined = lines.join('');
+        document.getElementById('publicKeyB64').value = joined;
+        showPubStatus('สร้าง PUBLIC_KEY_B64 สำเร็จ ✓ นำไปใส่ใน Apex ได้เลย', false);
+      } catch (e) {
+        console.error(e);
+        showPubStatus('เกิดข้อผิดพลาดในการแปลง public key: ' + e.message, true);
+      }
+    }
+
+    function copyPublicKeyB64() {
+      const ta = document.getElementById('publicKeyB64');
+      if (!ta.value.trim()) {
+        showPubStatus('ยังไม่มี PUBLIC_KEY_B64 ให้ copy', true);
+        return;
+      }
+      ta.select();
+      document.execCommand('copy');
+      showPubStatus('คัดลอก PUBLIC_KEY_B64 แล้ว ✓', false);
+    }
+  </script>
+</body>
+</html>
